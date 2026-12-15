@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rakista</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #181b22; --panel2: #1f232c; --text: #eceef3;
+    --muted: #8b93a3; --accent: #ff3d57; --border: #2a2f3a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  header { display: flex; gap: 12px; align-items: center; padding: 14px 20px;
+    border-bottom: 1px solid var(--border); background: var(--panel); position: sticky; top: 0; z-index: 5; flex-wrap: wrap; }
+  h1 { font-size: 18px; margin: 0 8px 0 0; color: var(--accent); letter-spacing: .5px; }
+  form { display: flex; gap: 8px; flex: 1; min-width: 260px; }
+  input[type=text], input[type=password] { flex: 1; padding: 10px 12px; background: var(--panel2);
+    border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 15px; }
+  input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 10px 16px;
+    font-size: 14px; cursor: pointer; font-weight: 600; }
+  button.ghost { background: var(--panel2); color: var(--text); border: 1px solid var(--border); }
+  button:hover { filter: brightness(1.1); }
+  .tabs { display: flex; gap: 6px; padding: 12px 20px 0; flex-wrap: wrap; }
+  .tab { background: var(--panel2); color: var(--muted); border: 1px solid var(--border);
+    padding: 6px 14px; border-radius: 999px; font-size: 13px; }
+  .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  main { display: grid; grid-template-columns: minmax(320px, 1.3fr) minmax(300px, 1fr); gap: 20px; padding: 16px 20px 40px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .player-wrap { position: sticky; top: 74px; align-self: start; }
+  .ratio { position: relative; padding-top: 56.25%; background: #000; border-radius: 12px; overflow: hidden; }
+  .ratio > div, .ratio iframe { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .now { margin: 12px 2px 8px; }
+  .now .t { font-weight: 600; }
+  .now .c { color: var(--muted); font-size: 13px; }
+  .controls { display: flex; gap: 8px; }
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 0 0 10px; }
+  .item { display: flex; gap: 12px; padding: 8px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; cursor: pointer; align-items: center; }
+  .item:hover { background: var(--panel2); }
+  .item.playing { border-color: var(--accent); }
+  .item img { width: 120px; aspect-ratio: 16/9; object-fit: cover; border-radius: 6px; background: #000; flex: none; }
+  .item .meta { min-width: 0; }
+  .item .title { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .item .sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .badge { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 4px;
+    background: var(--panel2); border: 1px solid var(--border); color: var(--muted); margin-right: 6px; }
+  .msg { padding: 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; color: var(--muted); }
+  .msg.err { color: #ffb3bd; border-color: #6a2530; }
+  .msg.warn { color: #ffd9a0; border-color: #6a5025; margin: 12px 20px 0; }
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 12px; max-width: 460px; width: 92%; }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog p { color: var(--muted); font-size: 13.5px; }
+  dialog a { color: var(--accent); }
+  .row { display: flex; gap: 8px; margin-top: 12px; justify-content: flex-end; }
+
+  /* ---- compact (audio-style) mode ---- */
+  #bar { display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; background: var(--panel);
+    border-top: 1px solid var(--border); padding: 10px 16px; gap: 16px; align-items: center;
+    grid-template-columns: minmax(0,1fr) minmax(0,2fr) minmax(0,1fr); }
+  #bar .np { min-width: 0; }
+  #bar .np .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #bar .np .c { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #bar .mid { display: flex; flex-direction: column; gap: 6px; align-items: center; min-width: 0; }
+  #bar .btns { display: flex; gap: 8px; align-items: center; }
+  #bar .btns button { padding: 8px 12px; }
+  #bar .btns button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  #bar #playPause { width: 46px; height: 46px; border-radius: 50%; padding: 0; font-size: 18px; }
+  #bar .seek { display: flex; gap: 8px; align-items: center; width: 100%; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  #bar input[type=range] { flex: 1; accent-color: var(--accent); min-width: 0; }
+  #bar .vol { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+  #bar .vol input { max-width: 140px; }
+  body.compact #bar { display: grid; }
+  body.compact { padding-bottom: calc(var(--barh, 90px) + 250px); }
+  body.compact main { grid-template-columns: 1fr; }
+  body.compact .player-wrap { position: static; }
+  body.compact .ratio { position: fixed; right: 16px; bottom: calc(var(--barh, 90px) + 12px); width: 220px; height: 220px;
+    padding-top: 0; z-index: 8; box-shadow: 0 8px 30px rgba(0,0,0,.6); }
+  body.compact .now, body.compact .controls { display: none; }
+  #compactBtn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  @media (max-width: 760px) {
+    #bar { grid-template-columns: 1fr; gap: 8px; }
+    #bar .vol { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>▶ Rakista</h1>
+  <form id="searchForm">
+    <input id="q" type="text" placeholder="Search songs, artists, albums, playlists…" autocomplete="off" autofocus>
+    <button type="submit">Search</button>
+  </form>
+  <button class="ghost" id="compactBtn" type="button" title="Shrink the video and use music-player controls">Compact</button>
+  <button class="ghost" id="keyBtn" type="button">API key</button>
+</header>
+
+<div id="fileWarn" class="msg warn" hidden>
+  You opened this file directly (file://). YouTube may refuse to play embedded videos without a web origin
+  (error 150/153). If playback fails, run <code>python3 -m http.server 8000</code> in this folder and open
+  <code>http://localhost:8000/Rakista.html</code>.
+</div>
+
+<div class="tabs" id="tabs">
+  <button class="tab active" data-mode="songs">Songs</button>
+  <button class="tab" data-mode="artists">Artists</button>
+  <button class="tab" data-mode="albums">Albums</button>
+  <button class="tab" data-mode="playlists">Playlists</button>
+</div>
+
+<main>
+  <section class="player-wrap">
+    <div class="ratio"><div id="player"></div></div>
+    <div class="now">
+      <div class="t" id="nowTitle">Nothing playing</div>
+      <div class="c" id="nowSub">Search for something to start.</div>
+    </div>
+    <div class="controls">
+      <button class="ghost" id="prev">⏮ Prev</button>
+      <button class="ghost" id="next">Next ⏭</button>
+    </div>
+    <div id="tracks" style="margin-top:18px" hidden>
+      <h2>Playlist tracks</h2>
+      <div class="list" id="trackList"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="resultsHead">Results</h2>
+    <div class="list" id="results">
+      <div class="msg">Pick a category, type a query, and hit Search. Click a result to play it; songs auto-advance through the result list.</div>
+    </div>
+  </section>
+</main>
+
+<div id="bar">
+  <div class="np"><div class="t" id="barTitle">Nothing playing</div><div class="c" id="barSub"></div></div>
+  <div class="mid">
+    <div class="btns">
+      <button class="ghost" id="shuffleBtn" type="button" title="Shuffle">🔀</button>
+      <button class="ghost" id="barPrev" type="button" title="Previous">⏮</button>
+      <button id="playPause" type="button" title="Play / pause">▶</button>
+      <button class="ghost" id="barNext" type="button" title="Next">⏭</button>
+      <button class="ghost" id="repeatBtn" type="button" title="Repeat: off">🔁</button>
+    </div>
+    <div class="seek"><span id="curT">0:00</span><input type="range" id="seek" min="0" max="0" step="1" value="0"><span id="durT">0:00</span></div>
+  </div>
+  <div class="vol"><span>🔈</span><input type="range" id="vol" min="0" max="100" value="100"></div>
+</div>
+
+<dialog id="keyDlg">
+  <h3 style="margin-top:0">YouTube Data API key</h3>
+  <p>Search needs a free API key. Create one at
+    <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">Google Cloud Console</a>:
+    enable "YouTube Data API v3", then create an API key. It's stored only in this browser (localStorage).
+    The free quota allows roughly 100 searches per day.</p>
+  <input id="keyInput" type="password" placeholder="AIza…" autocomplete="off">
+  <div class="row">
+    <button class="ghost" id="keyCancel" type="button">Cancel</button>
+    <button id="keySave" type="button">Save</button>
+  </div>
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const API = 'https://www.googleapis.com/youtube/v3';
+const state = { mode: 'songs', results: [], queue: [], idx: -1, playingPlaylist: null, player: null, ready: false, pending: null,
+  shuffle: false, repeat: 'off', history: [], lastPl: 0, plFlags: false };
+
+if (location.protocol === 'file:') $('#fileWarn').hidden = false;
+
+/* ---------- API key ---------- */
+const getKey = () => { try { return localStorage.getItem('yt_api_key') || ''; } catch { return ''; } };
+const setKey = k => { try { localStorage.setItem('yt_api_key', k); } catch {} };
+function askKey() { $('#keyInput').value = getKey(); $('#keyDlg').showModal(); }
+$('#keyBtn').onclick = askKey;
+$('#keyCancel').onclick = () => $('#keyDlg').close();
+$('#keySave').onclick = () => { setKey($('#keyInput').value.trim()); $('#keyDlg').close(); };
+
+/* ---------- helpers ---------- */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const decode = s => { const t = document.createElement('textarea'); t.innerHTML = s; return t.value; };
+const thumbOf = sn => (sn.thumbnails?.medium || sn.thumbnails?.default || {}).url || '';
+
+async function yt(endpoint, params) {
+  const key = getKey();
+  if (!key) { askKey(); throw new Error('Add your YouTube API key first.'); }
+  const url = `${API}/${endpoint}?` + new URLSearchParams({ ...params, key });
+  const r = await fetch(url);
+  const data = await r.json();
+  if (!r.ok) throw new Error(data?.error?.message || `Request failed (${r.status})`);
+  return data;
+}
+
+/* ---------- search ---------- */
+const MODES = {
+  songs:     q => ({ part: 'snippet', type: 'video', videoCategoryId: '10', videoEmbeddable: 'true', maxResults: 25, q }),
+  artists:   q => ({ part: 'snippet', type: 'channel', maxResults: 15, q }),
+  albums:    q => ({ part: 'snippet', type: 'playlist', maxResults: 20, q: q + ' full album' }),
+  playlists: q => ({ part: 'snippet', type: 'playlist', maxResults: 20, q }),
+};
+
+async function search(q) {
+  if (!q.trim()) return;
+  const box = $('#results');
+  box.innerHTML = '<div class="msg">Searching…</div>';
+  try {
+    const data = await yt('search', MODES[state.mode](q));
+    showResults(data.items, `Results for “${q}”`);
+  } catch (e) {
+    box.innerHTML = `<div class="msg err">${esc(e.message)}</div>`;
+  }
+}
+
+async function loadArtist(channelId, name) {
+  const box = $('#results');
+  box.innerHTML = '<div class="msg">Loading top videos…</div>';
+  try {
+    const data = await yt('search', { part: 'snippet', type: 'video', channelId, order: 'viewCount', videoEmbeddable: 'true', maxResults: 25 });
+    showResults(data.items, `Top videos — ${name}`);
+  } catch (e) { box.innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+}
+
+function normalize(it) {
+  const sn = it.snippet, k = it.id.kind;
+  if (k === 'youtube#video')    return { kind: 'video',    id: it.id.videoId,    title: decode(sn.title), sub: decode(sn.channelTitle), thumb: thumbOf(sn) };
+  if (k === 'youtube#playlist') return { kind: 'playlist', id: it.id.playlistId, title: decode(sn.title), sub: decode(sn.channelTitle), thumb: thumbOf(sn) };
+  if (k === 'youtube#channel')  return { kind: 'channel',  id: it.id.channelId,  title: decode(sn.title), sub: 'Artist / channel', thumb: thumbOf(sn) };
+  return null;
+}
+
+function showResults(items, heading) {
+  state.results = items.map(normalize).filter(Boolean);
+  $('#resultsHead').textContent = heading;
+  renderResults();
+}
+
+function renderResults() {
+  const box = $('#results');
+  if (!state.results.length) { box.innerHTML = '<div class="msg">No results.</div>'; return; }
+  box.innerHTML = state.results.map((r, i) => {
+    const playing = r.kind === 'video' ? (state.queue[state.idx]?.id === r.id && !state.playingPlaylist)
+                                       : state.playingPlaylist === r.id;
+    return `<div class="item${playing ? ' playing' : ''}" data-i="${i}">
+      <img src="${esc(r.thumb)}" alt="" loading="lazy">
+      <div class="meta"><div class="title">${esc(r.title)}</div>
+      <div class="sub"><span class="badge">${r.kind}</span>${esc(r.sub)}</div></div></div>`;
+  }).join('');
+}
+
+$('#results').addEventListener('click', e => {
+  const el = e.target.closest('.item'); if (!el) return;
+  const r = state.results[+el.dataset.i];
+  if (r.kind === 'video') {
+    state.queue = state.results.filter(x => x.kind === 'video');
+    state.idx = state.queue.findIndex(x => x.id === r.id);
+    state.history = [];
+    state.playingPlaylist = null;
+    hideTracks();
+    playVideo(r);
+  } else if (r.kind === 'playlist') {
+    playPlaylist(r);
+  } else if (r.kind === 'channel') {
+    loadArtist(r.id, r.title);
+  }
+});
+
+/* ---------- player ---------- */
+function onYouTubeIframeAPIReady() {
+  state.player = new YT.Player('player', {
+    width: '100%', height: '100%',
+    playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1 },
+    events: {
+      onReady: () => {
+        state.ready = true;
+        try { $('#vol').value = state.player.getVolume(); } catch {}
+        setInterval(tick, 500);
+        if (state.pending) { state.pending(); state.pending = null; }
+      },
+      onStateChange: ev => {
+        const S = YT.PlayerState;
+        $('#playPause').textContent = (ev.data === S.PLAYING || ev.data === S.BUFFERING) ? '⏸' : '▶';
+        if (ev.data === S.PLAYING && state.playingPlaylist) {
+          if (state.plFlags) { state.plFlags = false; applyPlaylistFlags(); }
+          syncPlaylistNow();
+        }
+        if (ev.data === S.ENDED) onEnded();
+      },
+      onError: ev => {
+        const m = { 2: 'Invalid video id.', 5: 'Player error.', 100: 'Video not found or private.',
+          101: 'The owner disabled embedding for this video.', 150: 'The owner disabled embedding for this video.',
+          153: 'Player configuration error — serve this page over http://localhost (see note at top).' }[ev.data] || `Player error ${ev.data}`;
+        $('#nowSub').textContent = m + (state.playingPlaylist ? '' : ' Skipping…');
+        if (!state.playingPlaylist && ev.data !== 153) setTimeout(() => step(1), 1500);
+      },
+    },
+  });
+}
+const tag = document.createElement('script');
+tag.src = 'https://www.youtube.com/iframe_api';
+document.head.appendChild(tag);
+
+const whenReady = fn => state.ready ? fn() : (state.pending = fn);
+
+function setNow(title, sub) {
+  $('#nowTitle').textContent = title; $('#nowSub').textContent = sub;
+  $('#barTitle').textContent = title; $('#barSub').textContent = sub;
+  document.title = title + ' · Rakista';
+}
+
+function playVideo(v) {
+  setNow(v.title, v.sub);
+  whenReady(() => state.player.loadVideoById(v.id));
+  renderResults();
+}
+
+function step(d) {
+  if (state.playingPlaylist) { whenReady(() => d > 0 ? state.player.nextVideo() : state.player.previousVideo()); return; }
+  const len = state.queue.length; if (!len) return;
+  let n;
+  if (d < 0) {
+    n = state.history.length ? state.history.pop() : state.idx - 1;
+    if (n < 0) { if (state.repeat === 'all') n = len - 1; else return; }
+  } else {
+    state.history.push(state.idx);
+    if (state.history.length > 200) state.history.shift();
+    if (state.shuffle && len > 1) { do { n = Math.floor(Math.random() * len); } while (n === state.idx); }
+    else n = state.idx + 1;
+    if (n >= len) { if (state.repeat === 'all') n = 0; else { state.history.pop(); return; } }
+  }
+  state.idx = n;
+  playVideo(state.queue[n]);
+}
+$('#next').onclick = () => step(1);
+$('#prev').onclick = () => step(-1);
+
+/* ---------- playlists / albums ---------- */
+let trackItems = [];
+function hideTracks() { $('#tracks').hidden = true; trackItems = []; }
+
+async function playPlaylist(p) {
+  state.playingPlaylist = p.id; state.queue = []; state.idx = -1; state.plFlags = true;
+  setNow(p.title, p.sub + ' · playlist');
+  whenReady(() => state.player.loadPlaylist({ list: p.id, listType: 'playlist', index: 0 }));
+  renderResults();
+  try {
+    const data = await yt('playlistItems', { part: 'snippet', playlistId: p.id, maxResults: 50 });
+    trackItems = data.items.map(it => ({ title: decode(it.snippet.title), thumb: thumbOf(it.snippet), id: it.snippet.resourceId?.videoId }));
+    renderTracks(0);
+  } catch { hideTracks(); }
+}
+
+function renderTracks(active) {
+  if (!trackItems.length) return hideTracks();
+  $('#tracks').hidden = false;
+  $('#trackList').innerHTML = trackItems.map((t, i) => `
+    <div class="item${i === active ? ' playing' : ''}" data-t="${i}">
+      <img src="${esc(t.thumb)}" alt="" loading="lazy">
+      <div class="meta"><div class="title">${esc(t.title)}</div><div class="sub">Track ${i + 1}</div></div></div>`).join('');
+}
+$('#trackList').addEventListener('click', e => {
+  const el = e.target.closest('.item'); if (!el) return;
+  whenReady(() => {
+    const id = trackItems[+el.dataset.t]?.id;
+    const j = state.player.getPlaylist().indexOf(id);   // order may differ when shuffled
+    state.player.playVideoAt(j >= 0 ? j : +el.dataset.t);
+  });
+});
+
+function syncPlaylistNow() {
+  try {
+    state.lastPl = state.player.getPlaylistIndex();
+    const vid = state.player.getVideoData().video_id;
+    const i = trackItems.findIndex(t => t.id === vid);
+    if (i >= 0) { setNow(trackItems[i].title, $('#nowSub').textContent.split(' · ')[0] + ' · playlist'); renderTracks(i); }
+  } catch {}
+}
+
+/* ---------- UI wiring ---------- */
+$('#searchForm').addEventListener('submit', e => { e.preventDefault(); search($('#q').value); });
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('.tab'); if (!b) return;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t === b));
+  state.mode = b.dataset.mode;
+  if ($('#q').value.trim()) search($('#q').value);
+});
+/* ---------- compact mode + music controls ---------- */
+const fmt = s => {
+  s = Math.max(0, Math.floor(s || 0));
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
+};
+let seeking = false;
+function tick() {
+  if (!state.ready || seeking) return;
+  try {
+    const d = state.player.getDuration() || 0, c = state.player.getCurrentTime() || 0;
+    $('#seek').max = d; $('#seek').value = c;
+    $('#curT').textContent = fmt(c); $('#durT').textContent = fmt(d);
+  } catch {}
+}
+function applyPlaylistFlags() {
+  try {
+    if (state.shuffle) state.player.setShuffle(true);
+    state.player.setLoop(state.repeat === 'all');
+  } catch {}
+}
+function onEnded() {
+  if (state.playingPlaylist) {
+    // the player advances (and loops) on its own; only "repeat one" needs help
+    if (state.repeat === 'one') whenReady(() => state.player.playVideoAt(state.lastPl));
+    return;
+  }
+  if (state.repeat === 'one') { state.player.seekTo(0, true); state.player.playVideo(); return; }
+  step(1);
+}
+
+$('#seek').addEventListener('input', () => { seeking = true; $('#curT').textContent = fmt($('#seek').value); });
+$('#seek').addEventListener('change', () => { if (state.ready) state.player.seekTo(+$('#seek').value, true); seeking = false; });
+$('#playPause').onclick = () => {
+  if (!state.ready) return;
+  state.player.getPlayerState() === YT.PlayerState.PLAYING ? state.player.pauseVideo() : state.player.playVideo();
+};
+$('#barPrev').onclick = () => step(-1);
+$('#barNext').onclick = () => step(1);
+$('#vol').addEventListener('input', () => {
+  if (state.ready) { state.player.unMute(); state.player.setVolume(+$('#vol').value); }
+});
+$('#shuffleBtn').onclick = () => {
+  state.shuffle = !state.shuffle;
+  $('#shuffleBtn').classList.toggle('on', state.shuffle);
+  if (state.playingPlaylist && state.ready) { try { state.player.setShuffle(state.shuffle); } catch {} }
+};
+const REPEAT = { off: ['🔁', 'Repeat: off'], all: ['🔁', 'Repeat: all'], one: ['🔂', 'Repeat: one'] };
+$('#repeatBtn').onclick = () => {
+  state.repeat = { off: 'all', all: 'one', one: 'off' }[state.repeat];
+  const [ico, tip] = REPEAT[state.repeat], b = $('#repeatBtn');
+  b.textContent = ico; b.title = tip; b.classList.toggle('on', state.repeat !== 'off');
+  if (state.playingPlaylist && state.ready) { try { state.player.setLoop(state.repeat === 'all'); } catch {} }
+};
+
+function setCompact(on) {
+  document.body.classList.toggle('compact', on);
+  const b = $('#compactBtn');
+  b.textContent = on ? 'Full view' : 'Compact';
+  b.classList.toggle('on', on);
+}
+const getCompact = () => { try { return localStorage.getItem('rk_compact') === '1'; } catch { return false; } };
+$('#compactBtn').onclick = () => {
+  const on = !document.body.classList.contains('compact');
+  setCompact(on);
+  try { localStorage.setItem('rk_compact', on ? '1' : '0'); } catch {}
+};
+new ResizeObserver(() => document.documentElement.style.setProperty('--barh', $('#bar').offsetHeight + 'px')).observe($('#bar'));
+setCompact(getCompact());
+
+if (!getKey()) setTimeout(askKey, 300);
+</script>
+</body>
+</html>
